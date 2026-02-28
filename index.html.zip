@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cross-Origin-Opener-Policy" content="same-origin">
+<meta http-equiv="Cross-Origin-Embedder-Policy" content="require-corp">
+<title>Ragdoll AI — ULTRA TURBO</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#050508;color:#00ff88;font-family:'Share Tech Mono',monospace;overflow:hidden;height:100vh;display:flex;flex-direction:column;}
+#header{padding:6px 16px;display:flex;align-items:center;gap:18px;background:rgba(0,255,136,0.02);border-bottom:1px solid rgba(0,255,136,0.12);flex-shrink:0;flex-wrap:wrap;}
+#header h1{font-family:'Orbitron',monospace;font-size:13px;font-weight:900;color:#00ff88;letter-spacing:3px;text-shadow:0 0 20px #00ff88;}
+.stat{font-size:10px;color:rgba(0,255,136,0.55);}
+.stat span{color:#00ffcc;font-weight:bold;}
+#phase-display{font-family:'Orbitron',monospace;font-size:10px;letter-spacing:2px;padding:2px 10px;border:1px solid currentColor;border-radius:2px;}
+.phase-learn{color:#ffaa00;border-color:#ffaa00;text-shadow:0 0 10px #ffaa00;}
+.phase-stand{color:#00aaff;border-color:#00aaff;text-shadow:0 0 10px #00aaff;}
+.phase-fight{color:#ff4466;border-color:#ff4466;text-shadow:0 0 10px #ff4466;}
+#turbo-badge{font-family:'Orbitron',monospace;font-size:11px;font-weight:900;letter-spacing:3px;padding:3px 14px;border-radius:2px;border:2px solid #ff4466;color:#ff4466;text-shadow:0 0 15px #ff4466,0 0 30px #ff4466;animation:turbopulse 0.4s infinite alternate;display:none;}
+@keyframes turbopulse{from{box-shadow:0 0 8px #ff4466,0 0 20px rgba(255,68,102,0.4);}to{box-shadow:0 0 20px #ff4466,0 0 50px rgba(255,68,102,0.7);}}
+#turbo-badge.on{display:block;}
+#canvas-wrap{flex:1;position:relative;overflow:hidden;}
+canvas{display:block;width:100%;height:100%;}
+#log{position:absolute;top:8px;right:8px;width:200px;font-size:9px;color:rgba(0,255,136,0.4);line-height:1.9;text-align:right;}
+#log div{border-bottom:1px solid rgba(0,255,136,0.04);padding:1px 0;}
+#log div.hl{color:#00ffcc;}
+#controls{position:absolute;bottom:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
+button{background:rgba(0,255,136,0.07);border:1px solid rgba(0,255,136,0.3);color:#00ff88;font-family:'Share Tech Mono',monospace;font-size:10px;padding:5px 12px;cursor:pointer;letter-spacing:1px;transition:all 0.2s;border-radius:2px;}
+button:hover{background:rgba(0,255,136,0.2);box-shadow:0 0 12px rgba(0,255,136,0.3);}
+#turbo-btn{background:rgba(255,68,102,0.1);border:1px solid #ff4466;color:#ff4466;}
+#turbo-btn:hover{background:rgba(255,68,102,0.3);box-shadow:0 0 20px rgba(255,68,102,0.5);}
+#turbo-btn.active{background:rgba(255,68,102,0.25);box-shadow:0 0 25px rgba(255,68,102,0.6);animation:turbopulse 0.4s infinite alternate;}
+#bars{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:360px;display:flex;flex-direction:column;gap:4px;align-items:center;}
+.bl{font-size:9px;color:rgba(0,255,136,0.45);letter-spacing:2px;}
+.bo{width:100%;height:5px;background:rgba(255,255,255,0.04);border:1px solid rgba(0,255,136,0.18);border-radius:3px;overflow:hidden;}
+.bi{height:100%;background:linear-gradient(90deg,#00ff88,#00ffcc);box-shadow:0 0 6px #00ff88;transition:width 0.25s;border-radius:3px;}
+#cpu-meters{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:3px;}
+.cpu-row{display:flex;align-items:center;gap:6px;}
+.cpu-label{font-size:8px;color:rgba(0,255,136,0.4);width:40px;}
+.cpu-bar-outer{width:80px;height:4px;background:rgba(255,255,255,0.04);border-radius:2px;overflow:hidden;}
+.cpu-bar-inner{height:100%;background:#00ff88;border-radius:2px;transition:width 0.2s;}
+.turbo-overlay{position:absolute;inset:0;pointer-events:none;z-index:20;display:none;}
+.turbo-overlay.on{display:block;}
+.scan-line{position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.02) 2px,rgba(0,0,0,0.02) 4px);pointer-events:none;z-index:10;}
+#fps-display{font-size:9px;color:rgba(255,150,50,0.7);}
+#fps-display span{color:#ffaa00;font-weight:bold;}
+</style>
+</head>
+<body>
+<div id="header">
+  <h1>RAGDOLL·AI</h1>
+  <div class="stat">GEN <span id="gen-num">0</span></div>
+  <div class="stat">BEST <span id="best-num">0.0</span></div>
+  <div class="stat">SIM/S <span id="sps-num">0</span></div>
+  <div class="stat">THREADS <span id="thread-num">1</span></div>
+  <div class="stat">POP <span id="pop-num">0</span></div>
+  <div id="fps-display">FPS <span id="fps-num">0</span></div>
+  <div id="phase-display" class="phase-learn">LEARNING</div>
+  <div id="turbo-badge">⚡ ULTRA TURBO ⚡</div>
+</div>
+<div id="canvas-wrap">
+  <canvas id="c"></canvas>
+  <div class="scan-line"></div>
+  <div id="cpu-meters"></div>
+  <div id="log"></div>
+  <div id="bars">
+    <div class="bl">POPULATION FITNESS</div>
+    <div class="bo"><div class="bi" id="fitness-bar" style="width:0%"></div></div>
+    <div class="bl">EPISODE PROGRESS</div>
+    <div class="bo"><div class="bi" id="gen-bar" style="width:0%"></div></div>
+  </div>
+  <div id="controls">
+    <button onclick="spd(2)">FAST ×2</button>
+    <button onclick="spd(0.5)">SLOW ½</button>
+    <button onclick="togglePause()">PAUSE</button>
+    <button id="turbo-btn" onclick="toggleTurbo()">⚡ ULTRA TURBO</button>
+  </div>
+  <div class="turbo-overlay" id="turbo-overlay">
+    <canvas id="turbo-fx"></canvas>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+// SHARED SIMULATION CODE (also injected into workers)
+// ════════════════════════════════════════════════════════════════
+const SIM_CODE = `
+"use strict";
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function dist2(ax,ay,bx,by){return Math.sqrt((ax-bx)**2+(ay-by)**2);}
+
+// Flat-array neural network for max speed
+// Format: for each layer: [rows, cols, ...weights, ...biases]
+function makeNN(layers) {
+  const data = [layers.length];
+  for(let i=0;i<layers.length;i++) data.push(layers[i]);
+  for(let l=0;l<layers.length-1;l++){
+    const rows=layers[l+1], cols=layers[l];
+    for(let i=0;i<rows*cols;i++) data.push((Math.random()-0.5)*1.5);
+    for(let i=0;i<rows;i++) data.push((Math.random()-0.5)*0.3);
+  }
+  return new Float32Array(data);
+}
+
+function nnFwd(net, inp) {
+  const nLayers = net[0];
+  const layers = [];
+  for(let i=0;i<nLayers;i++) layers.push(net[1+i]);
+  let offset = 1 + nLayers;
+  let a = new Float32Array(inp);
+  for(let l=0;l<nLayers-1;l++){
+    const rows=layers[l+1], cols=layers[l];
+    const nxt = new Float32Array(rows);
+    for(let i=0;i<rows;i++){
+      let s = net[offset + rows*cols + i]; // bias
+      for(let j=0;j<cols;j++) s += net[offset + i*cols + j] * a[j];
+      nxt[i] = Math.tanh(s);
+    }
+    a = nxt;
+    offset += rows*cols + rows;
+  }
+  return a;
+}
+
+function cloneNN(net) { return new Float32Array(net); }
+
+function mutateNN(net, rate, strength) {
+  const nLayers = net[0];
+  const layers = [];
+  for(let i=0;i<nLayers;i++) layers.push(net[1+i]);
+  let offset = 1 + nLayers;
+  for(let l=0;l<nLayers-1;l++){
+    const rows=layers[l+1], cols=layers[l];
+    const total = rows*cols + rows;
+    for(let i=0;i<total;i++){
+      if(Math.random()<rate) net[offset+i] += (Math.random()-0.5)*strength;
+    }
+    offset += total;
+  }
+}
+
+// Ragdoll simulation (fully flat, no objects)
+// Joint indices: 0=head 1=neck 2=shldr 3=hip 4=lh 5=lk 6=lf 7=rh 8=rk 9=rf
+//               10=ls 11=le 12=lhnd 13=rs 14=re 15=rhnd
+const NJ = 16;
+const STICKS = [
+  [0,1],[1,2],[2,3],[3,4],[3,7],[4,5,5],[5,6,5],[7,8,5],[8,9,5],
+  [2,10],[2,13],[10,11,4],[11,12,4],[13,14,4],[14,15,4],
+  [1,3],[4,6],[7,9],[2,12],[2,15]
+];
+
+function makeDoll(cx, GROUND) {
+  const S=20;
+  const G=GROUND;
+  // x,y,px,py for each of 16 joints = 64 floats
+  // plus: fitness, standF, alive, age, hp, punchCD
+  const d = new Float32Array(NJ*4 + 10);
+  const jx = [cx,cx,cx,cx, cx-S*0.4,cx-S*0.4,cx-S*0.4, cx+S*0.4,cx+S*0.4,cx+S*0.4,
+               cx-S*0.7,cx-S*1.2,cx-S*1.4, cx+S*0.7,cx+S*1.2,cx+S*1.4];
+  const jy = [G-S*4.4,G-S*3.7,G-S*3.0,G-S*1.85,
+               G-S*1.65,G-S*0.9,G-4,
+               G-S*1.65,G-S*0.9,G-4,
+               G-S*2.95,G-S*2.3,G-S*1.6,
+               G-S*2.95,G-S*2.3,G-S*1.6];
+  for(let i=0;i<NJ;i++){d[i*4]=jx[i];d[i*4+1]=jy[i];d[i*4+2]=jx[i];d[i*4+3]=jy[i];}
+  d[NJ*4+2]=1; // alive=1
+  d[NJ*4+4]=100; // hp=100
+  return d;
+}
+
+function getDollStickLen(d) {
+  const lens = new Float32Array(STICKS.length);
+  for(let s=0;s<STICKS.length;s++){
+    const si=STICKS[s], ai=si[0]*4, bi=si[1]*4;
+    lens[s] = dist2(d[ai],d[ai+1],d[bi],d[bi+1]) || 10;
+  }
+  return lens;
+}
+
+function dollMotor(d, si, torque, strength) {
+  const stick = STICKS[si];
+  const ai=stick[0]*4, bi=stick[1]*4;
+  const dx=d[bi]-d[ai], dy=d[bi+1]-d[ai+1];
+  const ang=Math.atan2(dy,dx);
+  const px=-Math.sin(ang)*torque*strength, py=Math.cos(ang)*torque*strength;
+  d[ai]-=px*0.5; d[ai+1]-=py*0.5;
+  d[bi]+=px*0.5; d[bi+1]+=py*0.5;
+}
+
+const MOTOR_STICKS=[5,6,7,8,11,12,13,14];
+const MOTOR_STR=[0.7,0.7,0.7,0.7,0.5,0.5,0.5,0.5];
+
+function stepDoll(d, net, lens, GROUND, W, phase) {
+  if(!d[NJ*4+2]) return; // not alive
+  d[NJ*4+3]++; // age
+  if(d[NJ*4+5]>0) d[NJ*4+5]--;
+
+  // Build state vector
+  const hip=d[3*4], hipy=d[3*4+1];
+  const state = new Float32Array(27);
+  state[0]=(d[0*4+1]-GROUND)/180; state[1]=(hipy-GROUND)/180;
+  state[2]=(d[6*4+1]-GROUND)/180; state[3]=(d[9*4+1]-GROUND)/180;
+  state[4]=(d[5*4+1]-GROUND)/180; state[5]=(d[8*4+1]-GROUND)/180;
+  state[6]=(d[12*4+1]-GROUND)/180; state[7]=(d[15*4+1]-GROUND)/180;
+  state[8]=(d[3*4]-d[3*4+2])/4; state[9]=(hipy-d[3*4+3])/4;
+  state[10]=(d[0*4]-d[0*4+2])/4; state[11]=(d[0*4+1]-d[0*4+3])/4;
+  state[12]=(d[6*4]-hip)/180; state[13]=(d[9*4]-hip)/180;
+  state[14]=(d[0*4]-hip)/180; state[15]=(d[12*4]-hip)/180; state[16]=(d[15*4]-hip)/180;
+  // joint angles
+  for(let i=0;i<4;i++){
+    const si=MOTOR_STICKS[i], st=STICKS[si];
+    const ai=st[0]*4,bi=st[1]*4;
+    state[17+i]=Math.atan2(d[bi+1]-d[ai+1],d[bi]-d[ai])/Math.PI;
+  }
+  // last 6 enemy slots = 0 (no enemy in training)
+  // (indices 21-26 stay 0)
+
+  // NN forward
+  const out = nnFwd(net, state);
+  for(let i=0;i<8;i++) dollMotor(d, MOTOR_STICKS[i], out[i], MOTOR_STR[i]);
+
+  // Physics
+  for(let i=0;i<NJ;i++){
+    const base=i*4;
+    const vx=(d[base]-d[base+2])*0.97, vy=(d[base+1]-d[base+3])*0.97;
+    d[base+2]=d[base]; d[base+3]=d[base+1];
+    d[base]+=vx; d[base+1]+=vy+0.38;
+  }
+
+  // Constraint solving
+  for(let it=0;it<8;it++){
+    for(let s=0;s<STICKS.length;s++){
+      const st=STICKS[s], ai=st[0]*4, bi=st[1]*4;
+      const dx=d[bi]-d[ai], dy=d[bi+1]-d[ai+1];
+      const dd=Math.sqrt(dx*dx+dy*dy); if(dd<0.001)continue;
+      const diff=(dd-lens[s])/dd*0.5;
+      d[ai]+=dx*diff; d[ai+1]+=dy*diff;
+      d[bi]-=dx*diff; d[bi+1]-=dy*diff;
+    }
+  }
+
+  // Floor
+  for(let i=0;i<NJ;i++){
+    const base=i*4;
+    if(d[base+1]>GROUND-4){
+      const vx=(d[base]-d[base+2])*0.5;
+      d[base+1]=GROUND-4;
+      d[base+3]=d[base+1]+(d[base+1]-d[base+3])*0.25;
+      d[base]+=vx*0.05;
+    }
+    d[base]=clamp(d[base],5,W-5);
+  }
+
+  // Fitness
+  const hipH=GROUND-hipy, headH=GROUND-d[0*4+1];
+  if(phase===0||phase===1){
+    d[NJ*4]+=hipH*0.008;
+    if(hipH>55&&headH>hipH){d[NJ*4]+=2.5;d[NJ*4+1]++;}
+    if(headH<15) d[NJ*4]-=0.3;
+  } else {
+    if(hipH>40) d[NJ*4]+=0.3;
+  }
+}
+
+// ───── WORKER ENTRY ─────
+self.onmessage = function(e) {
+  const {type} = e.data;
+  if(type==='run'){
+    const {nets, GROUND, W, phase, epLen, subpopSize} = e.data;
+    const dolls = [];
+    const lens = [];
+    const cx = W/2;
+    for(let i=0;i<subpopSize;i++){
+      const d = makeDoll(cx+(Math.random()-0.5)*100, GROUND);
+      const l = getDollStickLen(d);
+      dolls.push(d); lens.push(l);
+    }
+    for(let f=0;f<epLen;f++){
+      for(let i=0;i<subpopSize;i++){
+        stepDoll(dolls[i], nets[i], lens[i], GROUND, W, phase);
+      }
+    }
+    // Return fitness + snapshot positions of each doll
+    const fitnesses = dolls.map(d=>d[NJ*4]);
+    const standFs = dolls.map(d=>d[NJ*4+1]);
+    // Snapshot joint positions for rendering best doll
+    const snapshots = dolls.map(d=>{
+      const snap = new Float32Array(NJ*2);
+      for(let i=0;i<NJ;i++){snap[i*2]=d[i*4];snap[i*2+1]=d[i*4+1];}
+      return snap;
+    });
+    self.postMessage({type:'done', fitnesses, standFs, snapshots});
+  }
+};
+`;
+
+// ════════════════════════════════════════════════════════════════
+// MAIN THREAD
+// ════════════════════════════════════════════════════════════════
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, GROUND;
+function resize(){
+  const wr=canvas.parentElement;
+  canvas.width=wr.clientWidth; canvas.height=wr.clientHeight;
+  W=canvas.width; H=canvas.height; GROUND=H-55;
+}
+resize(); window.addEventListener('resize', resize);
+
+// ── Neural Network (main thread) ─────────────────────────────────
+class NN {
+  constructor(layers){
+    this.layers=layers; this.W=[]; this.B=[];
+    for(let i=0;i<layers.length-1;i++){
+      const r=layers[i+1],c=layers[i];
+      this.W.push(Array.from({length:r},()=>Array.from({length:c},()=>(Math.random()-0.5)*1.5)));
+      this.B.push(Array.from({length:r},()=>(Math.random()-0.5)*0.3));
+    }
+  }
+  fwd(inp){
+    let a=inp;
+    for(let l=0;l<this.W.length;l++){
+      const nxt=[];
+      for(let i=0;i<this.W[l].length;i++){
+        let s=this.B[l][i];
+        for(let j=0;j<a.length;j++) s+=this.W[l][i][j]*a[j];
+        nxt.push(Math.tanh(s));
+      }
+      a=nxt;
+    }
+    return a;
+  }
+  clone(){const n=new NN(this.layers);n.W=this.W.map(w=>w.map(r=>[...r]));n.B=this.B.map(b=>[...b]);return n;}
+  mutate(rate,str=0.4){
+    for(let l=0;l<this.W.length;l++){
+      for(const row of this.W[l]) for(let j=0;j<row.length;j++) if(Math.random()<rate) row[j]+=(Math.random()-0.5)*str;
+      for(let i=0;i<this.B[l].length;i++) if(Math.random()<rate) this.B[l][i]+=(Math.random()-0.5)*str*0.5;
+    }
+  }
+  params(){let n=0;this.W.forEach(w=>w.forEach(r=>n+=r.length));this.B.forEach(b=>n+=b.length);return n;}
+  // Export as Float32Array for worker
+  toFlat(){
+    const arr=[this.layers.length,...this.layers];
+    for(let l=0;l<this.W.length;l++){
+      for(const row of this.W[l]) for(const v of row) arr.push(v);
+      for(const v of this.B[l]) arr.push(v);
+    }
+    return new Float32Array(arr);
+  }
+  static fromFlat(flat,layers){
+    const n=new NN(layers);
+    let off=1+layers.length;
+    for(let l=0;l<layers.length-1;l++){
+      const r=layers[l+1],c=layers[l];
+      n.W[l]=[];
+      for(let i=0;i<r;i++){n.W[l].push([]);for(let j=0;j<c;j++) n.W[l][i].push(flat[off++]);}
+      n.B[l]=[];for(let i=0;i<r;i++) n.B[l].push(flat[off++]);
+    }
+    return n;
+  }
+}
+
+// ── Ragdoll (visual only, main thread) ──────────────────────────
+const NJ=16;
+const BONES=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[3,7],[7,8],[8,9],[2,10],[10,11],[11,12],[2,13],[13,14],[14,15]];
+
+class Ragdoll {
+  constructor(x,brain,col='#00ff88'){
+    this.brain=brain; this.col=col; this.fitness=0; this.standF=0;
+    this.alive=true; this.age=0; this.hp=100; this.hitFlash=0; this.punchCD=0;
+    this.enemy=null;
+    const S=20,G=GROUND;
+    this.jx=[x,x,x,x, x-S*0.4,x-S*0.4,x-S*0.4, x+S*0.4,x+S*0.4,x+S*0.4,
+             x-S*0.7,x-S*1.2,x-S*1.4, x+S*0.7,x+S*1.2,x+S*1.4];
+    this.jy=[G-S*4.4,G-S*3.7,G-S*3.0,G-S*1.85,
+             G-S*1.65,G-S*0.9,G-4,
+             G-S*1.65,G-S*0.9,G-4,
+             G-S*2.95,G-S*2.3,G-S*1.6,
+             G-S*2.95,G-S*2.3,G-S*1.6];
+    this.pjx=[...this.jx]; this.pjy=[...this.jy];
+    this.lens=[];
+    const sticks=[[0,1],[1,2],[2,3],[3,4],[3,7],[4,5,5],[5,6,5],[7,8,5],[8,9,5],[2,10],[2,13],[10,11,4],[11,12,4],[13,14,4],[14,15,4],[1,3],[4,6],[7,9],[2,12],[2,15]];
+    this.sticks=sticks;
+    for(const s of sticks){
+      const ai=s[0],bi=s[1];
+      this.lens.push(Math.hypot(this.jx[ai]-this.jx[bi],this.jy[ai]-this.jy[bi])||10);
+    }
+  }
+
+  loadSnapshot(snap){
+    for(let i=0;i<NJ;i++){this.jx[i]=snap[i*2];this.jy[i]=snap[i*2+1];}
+  }
+
+  motor(si,torque){
+    const st=this.sticks[si],ms=st[2]||0; if(!ms)return;
+    const ai=st[0],bi=st[1];
+    const ang=Math.atan2(this.jy[bi]-this.jy[ai],this.jx[bi]-this.jx[ai]);
+    const px=-Math.sin(ang)*torque*ms,py=Math.cos(ang)*torque*ms;
+    this.jx[ai]-=px*0.5;this.jy[ai]-=py*0.5;
+    this.jx[bi]+=px*0.5;this.jy[bi]+=py*0.5;
+  }
+
+  state(){
+    const hip=this.jx[3],hipy=this.jy[3];
+    const s=[
+      (this.jy[0]-GROUND)/180,(hipy-GROUND)/180,
+      (this.jy[6]-GROUND)/180,(this.jy[9]-GROUND)/180,
+      (this.jy[5]-GROUND)/180,(this.jy[8]-GROUND)/180,
+      (this.jy[12]-GROUND)/180,(this.jy[15]-GROUND)/180,
+      (this.jx[3]-this.pjx[3])/4,(hipy-this.pjy[3])/4,
+      (this.jx[0]-this.pjx[0])/4,(this.jy[0]-this.pjy[0])/4,
+      (this.jx[6]-hip)/180,(this.jx[9]-hip)/180,
+      (this.jx[0]-hip)/180,(this.jx[12]-hip)/180,(this.jx[15]-hip)/180,
+    ];
+    const ms=[5,6,7,8,11,12,13,14];
+    for(let i=0;i<4;i++){
+      const st=this.sticks[ms[i]];
+      s.push(Math.atan2(this.jy[st[1]]-this.jy[st[0]],this.jx[st[1]]-this.jx[st[0]])/Math.PI);
+    }
+    if(this.enemy){
+      s.push((this.enemy.jx[3]-hip)/180,(this.enemy.jy[3]-GROUND)/180,
+             (this.enemy.jx[0]-hip)/180,(this.enemy.jy[0]-GROUND)/180,
+             (this.enemy.jx[12]-hip)/180,(this.enemy.jx[15]-hip)/180);
+    } else { for(let i=0;i<6;i++) s.push(0); }
+    return s;
+  }
+
+  update(phase){
+    if(!this.alive)return; this.age++;
+    if(this.hitFlash>0)this.hitFlash--;
+    if(this.punchCD>0)this.punchCD--;
+    const ms=[5,6,7,8,11,12,13,14];
+    const out=this.brain.fwd(this.state());
+    for(let i=0;i<8;i++) this.motor(ms[i],out[i]);
+    for(let i=0;i<NJ;i++){
+      const vx=(this.jx[i]-this.pjx[i])*0.97,vy=(this.jy[i]-this.pjy[i])*0.97;
+      this.pjx[i]=this.jx[i];this.pjy[i]=this.jy[i];
+      this.jx[i]+=vx;this.jy[i]+=vy+0.38;
+    }
+    for(let it=0;it<8;it++){
+      for(let s=0;s<this.sticks.length;s++){
+        const st=this.sticks[s],ai=st[0],bi=st[1];
+        const dx=this.jx[bi]-this.jx[ai],dy=this.jy[bi]-this.jy[ai];
+        const d=Math.hypot(dx,dy);if(d<0.001)continue;
+        const diff=(d-this.lens[s])/d*0.5;
+        this.jx[ai]+=dx*diff;this.jy[ai]+=dy*diff;
+        this.jx[bi]-=dx*diff;this.jy[bi]-=dy*diff;
+      }
+    }
+    for(let i=0;i<NJ;i++){
+      if(this.jy[i]>GROUND-4){
+        const vx=(this.jx[i]-this.pjx[i])*0.5;
+        this.jy[i]=GROUND-4;
+        this.pjy[i]=this.jy[i]+(this.jy[i]-this.pjy[i])*0.25;
+        this.jx[i]+=vx*0.05;
+      }
+      this.jx[i]=Math.max(5,Math.min(W-5,this.jx[i]));
+    }
+    const hipH=GROUND-this.jy[3],headH=GROUND-this.jy[0];
+    if(phase==='learn'||phase==='stand'){
+      this.fitness+=hipH*0.008;
+      if(hipH>55&&headH>hipH){this.fitness+=2.5;this.standF++;}
+      if(headH<15)this.fitness-=0.3;
+    } else if(phase==='fight'){
+      if(hipH>40)this.fitness+=0.3;
+    }
+    if(phase==='fight'&&this.enemy&&this.punchCD===0){
+      const hands=[12,15];
+      const targets=[0,3,1];
+      for(const h of hands){
+        for(const t of targets){
+          const d=Math.hypot(this.jx[h]-this.enemy.jx[t],this.jy[h]-this.enemy.jy[t]);
+          if(d<22){
+            const dmg=7+Math.random()*6;
+            this.enemy.hp-=dmg;this.fitness+=dmg*3;
+            this.punchCD=18;this.enemy.hitFlash=10;
+            if(this.enemy.hp<=0){this.enemy.alive=false;this.fitness+=600;}
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  draw(ctx2,alpha=1){
+    ctx2.globalAlpha=this.alive?alpha:0.2;
+    const col=this.hitFlash>0?'#ffffff':this.col;
+    ctx2.strokeStyle=col;ctx2.fillStyle=col;
+    ctx2.lineWidth=3.5;ctx2.shadowColor=col;ctx2.shadowBlur=10;
+    for(const[a,b]of BONES){ctx2.beginPath();ctx2.moveTo(this.jx[a],this.jy[a]);ctx2.lineTo(this.jx[b],this.jy[b]);ctx2.stroke();}
+    ctx2.beginPath();ctx2.arc(this.jx[0],this.jy[0],8,0,Math.PI*2);ctx2.fill();
+    ctx2.fillStyle='#050508';ctx2.shadowBlur=0;
+    ctx2.beginPath();ctx2.arc(this.jx[0]-3,this.jy[0]-1,2,0,Math.PI*2);ctx2.fill();
+    ctx2.beginPath();ctx2.arc(this.jx[0]+3,this.jy[0]-1,2,0,Math.PI*2);ctx2.fill();
+    if(this.hp<100){
+      const bx=this.jx[0]-22,by=this.jy[0]-22;
+      ctx2.fillStyle='rgba(255,0,0,0.2)';ctx2.fillRect(bx,by,44,4);
+      const hc=this.hp>60?'#00ff88':this.hp>30?'#ffaa00':'#ff4466';
+      ctx2.fillStyle=hc;ctx2.fillRect(bx,by,44*(this.hp/100),4);
+    }
+    ctx2.globalAlpha=1;ctx2.shadowBlur=0;
+  }
+}
+
+// ── GA State ─────────────────────────────────────────────────────
+const INP=27,H1=36,H2=24,OUT=8;
+let pop=[], gen=0, eFrame=0, phase='learn';
+let bestFit=0, stoodGens=0, bestBrain=null, lastBestFit=0;
+let fightActive=false, f1=null, f2=null, fightResult='';
+let paused=false, speed=1;
+let turboMode=false, turboWorkers=[], workerCount=0;
+let logs=[];
+let turboGen=0, turboBestFit=0, turboPhase='learn', turboStoodGens=0;
+let turboBrains=[], turboEliteBrains=[];
+let turboRunning=false;
+let simStepsPerSec=0, lastSimCount=0, lastSimTime=Date.now();
+let totalSimSteps=0;
+
+// ── CPU meter simulation (visual) ────────────────────────────────
+const cpuLoads = [];
+function updateCpuMeters() {
+  const el = document.getElementById('cpu-meters');
+  if (!cpuLoads.length) {
+    el.innerHTML='';
+    return;
+  }
+  el.innerHTML = cpuLoads.map((v,i)=>`
+    <div class="cpu-row">
+      <div class="cpu-label">CPU ${i}</div>
+      <div class="cpu-bar-outer"><div class="cpu-bar-inner" style="width:${Math.round(v*100)}%;background:${v>0.8?'#ff4466':v>0.5?'#ffaa00':'#00ff88'};"></div></div>
+    </div>`).join('');
+}
+
+function mkBrain(){return new NN([INP,H1,H2,OUT]);}
+
+function initPop(){
+  const POP=14;
+  pop=[];
+  for(let i=0;i<POP;i++) pop.push(new Ragdoll(W/2+(Math.random()-0.5)*80,mkBrain()));
+}
+
+function nextGen(){
+  pop.sort((a,b)=>b.fitness-a.fitness);
+  const topFit=pop[0].fitness;
+  bestFit=Math.max(bestFit,topFit);
+  addLog(`Gen ${gen}: best=${topFit.toFixed(1)}`);
+  const topStand=pop.slice(0,4).filter(r=>r.standF>120).length;
+  if(phase==='learn'&&topStand>=3){phase='stand';stoodGens=0;addLog('▲ Phase 2: Holding upright!',true);}
+  else if(phase==='stand'){stoodGens++;if(stoodGens>=10){phase='fight';addLog('⚔ FIGHT!',true);}}
+  gen++;
+  const elites=pop.slice(0,4).map(r=>r.brain.clone());
+  if(pop[0].fitness>lastBestFit){lastBestFit=pop[0].fitness;bestBrain=elites[0].clone();}
+  const cx=W/2;
+  const newPop=[];
+  for(let i=0;i<4;i++) newPop.push(new Ragdoll(cx+(Math.random()-0.5)*100,elites[i]));
+  for(let i=4;i<12;i++){const p=elites[i%elites.length].clone();p.mutate(phase==='learn'?0.18:0.09,phase==='learn'?0.5:0.25);newPop.push(new Ragdoll(cx+(Math.random()-0.5)*100,p));}
+  for(let i=12;i<14;i++) newPop.push(new Ragdoll(cx+(Math.random()-0.5)*80,mkBrain(),'#003322'));
+  pop=newPop; eFrame=0;
+}
+
+function startFight(){
+  if(!bestBrain)return;
+  fightActive=true;fightResult='';
+  f1=new Ragdoll(W/2-90,bestBrain.clone(),'#00ffcc');
+  const b2=bestBrain.clone();b2.mutate(0.25,0.6);
+  f2=new Ragdoll(W/2+90,b2,'#ff4466');
+  f1.enemy=f2;f2.enemy=f1;
+  addLog('FIGHT STARTED!',true);
+}
+setInterval(()=>{if(phase==='fight'&&!fightActive&&bestBrain)startFight();},1500);
+
+// ── TURBO MODE ───────────────────────────────────────────────────
+// Uses Web Workers to run N full episodes per generation in parallel
+// Each worker simulates its slice of the population for a full episode
+// and returns fitness + joint snapshots for the best performer
+function toggleTurbo() {
+  turboMode = !turboMode;
+  const btn = document.getElementById('turbo-btn');
+  const badge = document.getElementById('turbo-badge');
+  const overlay = document.getElementById('turbo-overlay');
+
+  if(turboMode) {
+    btn.classList.add('active');
+    badge.classList.add('on');
+    startTurbo();
+    addLog('⚡ ULTRA TURBO ENGAGED!', true);
+    addLog(`Spawning ${workerCount} workers...`, true);
+  } else {
+    btn.classList.remove('active');
+    badge.classList.remove('on');
+    stopTurbo();
+    addLog('Turbo disengaged', false);
+    cpuLoads.length=0;
+    updateCpuMeters();
+  }
+}
+
+// Worker pool
+const workerBlob = new Blob([SIM_CODE], {type:'application/javascript'});
+const workerURL = URL.createObjectURL(workerBlob);
+let workers = [];
+let workerBusy = [];
+
+function startTurbo(){
+  workerCount = Math.max(2, navigator.hardwareConcurrency || 4);
+  document.getElementById('thread-num').textContent = workerCount;
+
+  // Reset turbo state from current pop
+  turboGen = gen;
+  turboPhase = phase;
+  turboStoodGens = stoodGens;
+  turboBestFit = bestFit;
+
+  // Build initial brains from pop
+  if(bestBrain){
+    const elites = [bestBrain.clone()];
+    for(let i=0;i<3;i++){const b=bestBrain.clone();b.mutate(0.15,0.4);elites.push(b);}
+    turboBrains = elites;
+  } else {
+    turboBrains = Array.from({length:4},()=>mkBrain());
+  }
+
+  // Spawn workers
+  workers = [];
+  workerBusy = [];
+  for(let i=0;i<workerCount;i++){
+    const w = new Worker(workerURL);
+    workers.push(w);
+    workerBusy.push(false);
+    cpuLoads.push(0);
+    w.onmessage = (e) => handleWorkerResult(i, e.data);
+  }
+
+  turboRunning = true;
+  dispatchTurboJobs();
+}
+
+// Each worker handles a "subpopulation" of size SUBPOP
+// We dispatch POP_TOTAL / workerCount agents per worker
+const TURBO_POP = 40; // much larger pop in turbo!
+const SUBPOP_PER_WORKER_BASE = 10;
+
+let pendingResults = [];
+let expectedResults = 0;
+let turboSnapshot = null; // best doll joint positions for rendering
+let turboEpLen = 300;
+
+function dispatchTurboJobs(){
+  if(!turboRunning) return;
+  pendingResults = [];
+  expectedResults = workerCount;
+
+  // Build nets to evaluate
+  const allNets = buildTurboGenNets();
+  const netsPerWorker = Math.ceil(allNets.length / workerCount);
+  turboEpLen = turboPhase==='learn'?280:turboPhase==='stand'?400:500;
+
+  for(let i=0;i<workerCount;i++){
+    workerBusy[i]=true;
+    cpuLoads[i] = 0.85 + Math.random()*0.15;
+    const slice = allNets.slice(i*netsPerWorker, (i+1)*netsPerWorker);
+    if(slice.length===0){
+      workerBusy[i]=false;
+      expectedResults--;
+      if(expectedResults<=0) processTurboResults();
+      continue;
+    }
+    workers[i].postMessage({
+      type:'run',
+      nets: slice,
+      GROUND: GROUND,
+      W: W,
+      phase: turboPhase==='learn'?0:turboPhase==='stand'?1:2,
+      epLen: turboEpLen,
+      subpopSize: slice.length
+    });
+  }
+  updateCpuMeters();
+}
+
+function buildTurboGenNets(){
+  // Generate TURBO_POP brains from current elites
+  const nets = [];
+  // Elites
+  for(const b of turboBrains) nets.push(b.toFlat());
+  // Mutations
+  while(nets.length < TURBO_POP){
+    const parent = turboBrains[nets.length % turboBrains.length].clone();
+    const rate = turboPhase==='learn'?0.18:0.09;
+    const str = turboPhase==='learn'?0.5:0.25;
+    parent.mutate(rate, str);
+    nets.push(parent.toFlat());
+  }
+  return nets;
+}
+
+function handleWorkerResult(workerIdx, data){
+  if(!turboRunning) return;
+  workerBusy[workerIdx]=false;
+  cpuLoads[workerIdx] = 0.1 + Math.random()*0.15;
+  updateCpuMeters();
+  pendingResults.push(data);
+  totalSimSteps += turboEpLen * data.fitnesses.length;
+
+  if(pendingResults.length >= expectedResults){
+    processTurboResults();
+  }
+}
+
+function processTurboResults(){
+  if(!turboRunning) return;
+
+  // Gather all fitnesses and snapshots
+  const allFits = [];
+  const allStands = [];
+  const allSnaps = [];
+  const allNets = buildTurboGenNets(); // rebuild to match indices
+
+  let netIdx = 0;
+  for(const res of pendingResults){
+    for(let i=0;i<res.fitnesses.length;i++){
+      allFits.push({fitness:res.fitnesses[i], standF:res.standFs[i], netFlat:allNets[netIdx], snap:res.snapshots[i]});
+      netIdx++;
+    }
+  }
+
+  // Sort by fitness
+  allFits.sort((a,b)=>b.fitness-a.fitness);
+  const topFit = allFits[0].fitness;
+  turboBestFit = Math.max(turboBestFit, topFit);
+
+  // Update gen counter and logs
+  turboGen++;
+  addLog(`[T] Gen ${turboGen}: best=${topFit.toFixed(1)}`);
+
+  // Phase transitions
+  const standCount = allFits.slice(0,6).filter(r=>r.standF>120).length;
+  if(turboPhase==='learn'&&standCount>=4){
+    turboPhase='stand'; turboStoodGens=0;
+    addLog('▲ [T] Standing!',true);
+  } else if(turboPhase==='stand'){
+    turboStoodGens++;
+    if(turboStoodGens>=6){turboPhase='fight';addLog('⚔ [T] FIGHT!',true);}
+  }
+
+  // Update display snapshot with best performer
+  turboSnapshot = allFits[0].snap;
+
+  // Select new elites
+  const TOP=4;
+  turboBrains = allFits.slice(0,TOP).map(r=>NN.fromFlat(r.netFlat,[INP,H1,H2,OUT]));
+
+  // Sync to main gen / phase
+  gen = turboGen; bestFit = turboBestFit; phase = turboPhase;
+  if(turboBrains[0]) bestBrain = turboBrains[0].clone();
+
+  // Update SPS counter
+  const now = Date.now();
+  const dt = (now - lastSimTime) / 1000;
+  if(dt > 0.5){
+    simStepsPerSec = Math.round((totalSimSteps - lastSimCount) / dt);
+    lastSimCount = totalSimSteps;
+    lastSimTime = now;
+    document.getElementById('sps-num').textContent = (simStepsPerSec/1000).toFixed(0)+'K';
+  }
+
+  // Sync pop for rendering
+  for(let i=0;i<Math.min(pop.length,turboBrains.length);i++){
+    pop[i].brain = turboBrains[i].clone();
+    pop[i].fitness = allFits[i].fitness;
+  }
+
+  // Keep hammering
+  if(turboRunning) setTimeout(dispatchTurboJobs, 0);
+}
+
+function stopTurbo(){
+  turboRunning = false;
+  for(const w of workers) w.terminate();
+  workers = []; workerBusy = [];
+  workerCount = 0;
+  document.getElementById('thread-num').textContent = '1';
+  cpuLoads.length = 0;
+}
+
+// ── Turbo FX (heat shimmer on canvas overlay) ───────────────────
+const fxCanvas = document.getElementById('turbo-fx');
+const fxCtx = fxCanvas.getContext('2d');
+let fxTime=0;
+
+function drawTurboFX(){
+  if(!turboMode) return;
+  fxCanvas.width = W; fxCanvas.height = H;
+  fxCtx.clearRect(0,0,W,H);
+  fxTime += 0.05;
+  // Red scanlines
+  fxCtx.fillStyle = 'rgba(255,0,50,0.015)';
+  for(let y=0;y<H;y+=4){
+    const off = Math.sin(y*0.1+fxTime)*3;
+    fxCtx.fillRect(off,y,W,2);
+  }
+  // Corner glow
+  const r = ctx.createRadialGradient(0,0,0,0,0,300);
+  r.addColorStop(0,'rgba(255,0,50,0.1)');
+  r.addColorStop(1,'rgba(255,0,50,0)');
+  fxCtx.fillStyle=r; fxCtx.fillRect(0,0,W,H);
+  const r2 = fxCtx.createRadialGradient(W,H,0,W,H,300);
+  r2.addColorStop(0,'rgba(255,0,50,0.1)');
+  r2.addColorStop(1,'rgba(255,0,50,0)');
+  fxCtx.fillStyle=r2; fxCtx.fillRect(0,0,W,H);
+}
+
+// ── HUD helpers ──────────────────────────────────────────────────
+function addLog(msg,hl=false){
+  logs.unshift({msg,hl}); if(logs.length>14)logs.pop();
+  document.getElementById('log').innerHTML=logs.map(l=>`<div class="${l.hl?'hl':''}">${l.msg}</div>`).join('');
+}
+function spd(m){speed=Math.max(0.25,Math.min(32,speed*m));}
+function togglePause(){paused=!paused;}
+
+// ── Drawing background ───────────────────────────────────────────
+function drawBG(){
+  ctx.fillStyle='#050508'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(0,255,136,0.03)'; ctx.lineWidth=1;
+  const step = turboMode ? 80 : 60;
+  for(let x=0;x<W;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  const g=ctx.createLinearGradient(0,GROUND,0,H);
+  g.addColorStop(0,'rgba(0,255,136,0.15)');
+  g.addColorStop(1,'rgba(0,255,136,0.02)');
+  ctx.fillStyle=g; ctx.fillRect(0,GROUND,W,H-GROUND);
+  ctx.strokeStyle='rgba(0,255,136,0.5)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(0,GROUND); ctx.lineTo(W,GROUND); ctx.stroke();
+}
+
+// ── FPS counter ──────────────────────────────────────────────────
+let frameCount=0, lastFpsTime=Date.now(), fps=0;
+function tickFPS(){
+  frameCount++;
+  const now=Date.now();
+  if(now-lastFpsTime>500){
+    fps=Math.round(frameCount/((now-lastFpsTime)/1000));
+    frameCount=0; lastFpsTime=now;
+    document.getElementById('fps-num').textContent=fps;
+  }
+}
+
+// ── Main render loop ─────────────────────────────────────────────
+let turboDisplayDoll = null;
+
+function loop(){
+  tickFPS();
+
+  if(!paused && !turboMode){
+    const steps=Math.round(speed);
+    for(let s=0;s<steps;s++){
+      if(phase==='fight'&&fightActive){
+        if(f1&&f1.alive)f1.update('fight');
+        if(f2&&f2.alive)f2.update('fight');
+        const f1d=!f1||!f1.alive,f2d=!f2||!f2.alive;
+        if(f1d||f2d){
+          fightResult=f1d?(f2d?'DRAW':'RED WINS'):'CYAN WINS';
+          addLog(fightResult,true); fightActive=false;
+        }
+      } else if(phase!=='fight'){
+        const epLen=phase==='learn'?280:420;
+        for(const r of pop) r.update(phase);
+        eFrame++;
+        if(eFrame>=epLen) nextGen();
+        const best=pop.reduce((a,b)=>b.fitness>a.fitness?b:a);
+        if(best.fitness>lastBestFit){lastBestFit=best.fitness;bestBrain=best.brain.clone();}
+      }
+    }
+  }
+
+  drawBG();
+
+  if(turboMode){
+    // In turbo: render a ghost doll from snapshot + a small data viz
+    if(turboSnapshot){
+      if(!turboDisplayDoll) turboDisplayDoll=new Ragdoll(W/2,mkBrain(),'#ff4466');
+      turboDisplayDoll.loadSnapshot(turboSnapshot);
+      // Draw trailing copies for speed effect
+      for(let t=3;t>=0;t--){
+        const alpha=(4-t)/12;
+        turboDisplayDoll.col=`rgba(255,${100+t*30},${t*40},${alpha})`;
+        turboDisplayDoll.draw(ctx, alpha);
+      }
+      turboDisplayDoll.col='#ff6688';
+      turboDisplayDoll.draw(ctx, 1);
+    }
+    // Turbo data rain effect
+    ctx.fillStyle='rgba(255,50,80,0.6)';
+    ctx.font='8px Share Tech Mono';
+    const chars='01';
+    for(let i=0;i<20;i++){
+      const x=Math.random()*W,y=Math.random()*GROUND;
+      ctx.globalAlpha=Math.random()*0.3;
+      ctx.fillText(chars[Math.floor(Math.random()*2)],x,y);
+    }
+    ctx.globalAlpha=1;
+
+    // Turbo stats overlay
+    ctx.fillStyle='rgba(255,68,102,0.8)';
+    ctx.font='bold 14px Orbitron,monospace';
+    ctx.textAlign='center';
+    ctx.shadowColor='#ff4466'; ctx.shadowBlur=20;
+    ctx.fillText(`⚡ ${(simStepsPerSec/1000).toFixed(0)}K STEPS/SEC ⚡`, W/2, GROUND-50);
+    ctx.fillText(`GEN ${turboGen} | PHASE: ${turboPhase.toUpperCase()}`, W/2, GROUND-25);
+    ctx.shadowBlur=0; ctx.textAlign='left';
+
+    drawTurboFX();
+  } else if(phase==='fight'&&fightActive){
+    if(f1)f1.draw(ctx); if(f2)f2.draw(ctx);
+    ctx.fillStyle='rgba(255,68,102,0.4)';
+    ctx.font='bold 36px Orbitron,monospace';
+    ctx.textAlign='center'; ctx.shadowColor='#ff4466'; ctx.shadowBlur=20;
+    ctx.fillText('VS',W/2,GROUND-80);
+    ctx.shadowBlur=0; ctx.textAlign='left';
+    if(fightResult){
+      ctx.fillStyle='#ffff00'; ctx.font='bold 28px Orbitron,monospace';
+      ctx.textAlign='center'; ctx.shadowColor='#ffff00'; ctx.shadowBlur=30;
+      ctx.fillText(fightResult,W/2,GROUND-130);
+      ctx.shadowBlur=0; ctx.textAlign='left';
+    }
+  } else {
+    const sorted=[...pop].sort((a,b)=>b.fitness-a.fitness);
+    for(let i=sorted.length-1;i>=0;i--){
+      sorted[i].col=i===0?'#00ffcc':i<3?'#00ff88':'rgba(0,200,80,0.2)';
+      sorted[i].draw(ctx,i<3?1:0.45);
+    }
+  }
+
+  // HUD
+  const epLen=phase==='learn'?280:420;
+  if(pop.length>0){
+    const mxFit=Math.max(...pop.map(r=>r.fitness));
+    document.getElementById('gen-num').textContent=gen;
+    document.getElementById('best-num').textContent=bestFit.toFixed(1);
+    document.getElementById('pop-num').textContent=turboMode?TURBO_POP:pop.length;
+    if(!turboMode) document.getElementById('sps-num').textContent=Math.round(pop.length*speed)+'';
+    document.getElementById('fitness-bar').style.width=Math.min(100,Math.max(turboMode?turboBestFit:mxFit,1)/30)+'%';
+    document.getElementById('gen-bar').style.width=(turboMode?0:eFrame/epLen*100)+'%';
+  }
+  const pd=document.getElementById('phase-display');
+  const phases={learn:['LEARNING','phase-learn'],stand:['STANDING','phase-stand'],fight:['⚔ FIGHT','phase-fight']};
+  const [txt,cls]=phases[phase]||['LEARNING','phase-learn'];
+  pd.textContent=txt; pd.className=cls;
+
+  requestAnimationFrame(loop);
+}
+
+// ── Boot ─────────────────────────────────────────────────────────
+addLog('System initialized',true);
+addLog(`NN: ${INP}→${H1}→${H2}→${OUT}`);
+addLog(`Cores detected: ${navigator.hardwareConcurrency||'?'}`);
+addLog('Press ⚡ ULTRA TURBO for max CPU');
+initPop();
+loop();
+</script>
+</body>
+</html>
